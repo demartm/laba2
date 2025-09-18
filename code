@@ -1,0 +1,168 @@
+section .text
+
+%macro pr 2
+mov ecx,%1
+mov edx,%2
+call print
+%endmacro
+
+%macro setmax 1
+mov eax, %1
+call is_max
+%endmacro
+
+%macro setmin 1
+mov eax,%1
+call is_least
+%endmacro
+
+global _start
+
+_start:
+pr msg,len
+mov ecx,chars
+mov edx, chars_size ;Указываем длину выводимого сообщения 
+mov ebx, 0 ;файловый дескриптор (stdout) - вывод на консоль
+mov eax, 3 ;номер системного вызова (sys_write)
+int 0x80
+
+mov al,[a]
+call compare
+mov al,[b]
+call compare
+mov al,[c]
+call compare
+
+call is_all_same
+
+pr chars,chars_size
+
+mov al,[a]
+cmp al,[b]
+jg a_larger_b;1
+mov al,[b]
+cmp al,[c]
+jg b_larger_c;2
+setmax c
+mov al,[a]
+cmp al,[b]
+jl a_smaller_b;3
+setmin b
+
+printdata:
+
+pr result,result_size
+pr chars,c_s
+
+jmp exit
+
+a_larger_b:;alb:
+cmp al,[c]
+jg .a_larger_c;4
+mov al,[c]
+setmax c
+setmin b
+jmp printdata
+
+.a_larger_c:;.alc: 
+setmax a
+mov al,[b]
+cmp al,[c]
+jg b_larger_c_2;5
+setmin b
+jmp printdata
+
+b_larger_c_2:;blc2:
+setmin c
+jmp printdata
+
+b_larger_c:;blc:
+setmax b
+mov al,[a]
+cmp al,[c]
+jg b_larger_c_2;6
+setmin a
+jmp printdata
+
+a_smaller_b:;asb:
+setmin a
+jmp printdata
+
+is_all_same:
+mov al,[a]
+cmp al,[b]
+je .equal
+ret
+.equal:
+cmp al,[c]
+je .error
+ret
+.error:
+pr all_same_error,same_size
+jmp exit
+
+is_least:
+cmp byte [eax],'8'
+jge too_big
+add byte [eax],2
+ret
+
+is_max:
+cmp byte [eax],'1'
+jle too_little
+sub byte [eax],2
+ret
+
+too_big:
+pr too_big_msg,b_size
+jmp exit
+
+too_little:
+pr too_little_msg, l_size
+jmp exit
+
+compare:
+ cmp al, byte 48
+ jl error
+ cmp al, byte 57
+ jg error
+ret
+
+error:
+pr err_msg,err_size
+jmp exit
+
+  
+    ; mov     ecx, msg
+    ; mov     edx, len
+    print:
+    mov     ebx, 1
+    mov     eax, 4
+    int     0x80
+    ret
+
+exit:
+    mov     eax, 1
+    mov ebx,0
+    int     0x80
+
+section .data
+msg db "Enter 3 numbers: "
+len equ $ - msg
+chars:
+a: times 2 db ' '
+b: times 2 db ' '
+c:times 2 db ' '
+chars_size equ $-chars
+err_msg db 10,"Wrong number(s)!"
+err_size equ $-err_msg
+;incorrect db 10,"Unable to solve the operation!"
+;incorr_size equ $-incorrect
+all_same_error db 10,"Error! All numbers are the same!"
+same_size equ $-all_same_error
+too_big_msg db 10,"Error! Some numbers are too big!"
+b_size equ $-too_big_msg
+too_little_msg db 10,"Error! Some numbers are too little!"
+l_size equ $-too_little_msg
+result db 10,"Result: "
+result_size equ $-result
